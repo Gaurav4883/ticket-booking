@@ -1,18 +1,27 @@
-import { pool } from "../db/pool.js";
+import type { PoolClient } from "pg";
+import { withTransaction } from "../db/transaction.js";
+
 import type { BookingItem } from "./booking.schema.js";
 
 export class SoldOutError extends Error {}
+
+export async function findBooking(client: PoolClient, bookingId: string) {
+  const { rows } = await client.query(
+    `SELECT b.id, b.status, b.total_cents AS "totalCents", b.expires_at AS "expiresAt",
+            ARRAY(SELECT label FROM tickets WHERE booking_id = b.id ORDER BY id) AS tickets
+     FROM bookings b
+     WHERE b.id = $1`,
+    [bookingId],
+  );
+  return rows[0];
+}
 
 export async function createBooking(
   userId: string,
   idempotencyKey: string,
   items: BookingItem[],
 ) {
-  // One transaction must use one connection, so we take a client from the pool.
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-
+  return withTransaction(async (client) => {
     const tiers = await client.query("SELECT id, price_cents FROM tiers");
     const prices = new Map<string, number>(
       tiers.rows.map((t) => [t.id, t.price_cents]),
@@ -27,17 +36,27 @@ export async function createBooking(
       0,
     );
 
-    // secondly, create the booking. The user has 5 minutes to pay.
+    // Create the booking. The user has 5 minutes to pay.
     const inserted = await client.query(
       `INSERT INTO bookings (user_id, idempotency_key, total_cents, expires_at)
-       VALUES ($1, $2, $3, now() + interval '5 minutes')
-       RETURNING id, status, total_cents AS "totalCents", expires_at AS "expiresAt"`,
+           VALUES ($1, $2, $3, now() + interval '5 minutes')
+           ON CONFLICT (user_id, idempotency_key) DO NOTHING
+           RETURNING id, expires_at AS "expiresAt"`,
       [userId, idempotencyKey, totalCents],
     );
     const booking = inserted.rows[0];
 
-    // hold the tickets, one tier at a time.
-    const tickets: string[] = [];
+    // No row means this key was already used: return the original booking.
+    // If both requests arrive together, the second waits here for the first.
+    if (!booking) {
+      const existing = await client.query(
+        "SELECT id FROM bookings WHERE user_id = $1 AND idempotency_key = $2",
+        [userId, idempotencyKey],
+      );
+      return findBooking(client, existing.rows[0].id);
+    }
+
+    // Hold the tickets, one tier at a time.
     for (const item of items) {
       await client.query(
         `INSERT INTO booking_items (booking_id, tier_id, quantity, unit_price_cents)
@@ -64,23 +83,14 @@ export async function createBooking(
         throw new SoldOutError(`Not enough ${item.tierId} tickets left`);
       }
 
-      const held = await client.query(
+      await client.query(
         `UPDATE tickets
          SET status = 'held', booking_id = $1, hold_expires_at = $2
-         WHERE id = ANY($3)
-         RETURNING label`,
+         WHERE id = ANY($3)`,
         [booking.id, booking.expiresAt, free.rows.map((t) => t.id)],
       );
-      tickets.push(...held.rows.map((t) => t.label));
     }
 
-    await client.query("COMMIT");
-    return { ...booking, tickets };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  } finally {
-    // Always give the connection back, or the pool runs out.
-    client.release();
-  }
+    return findBooking(client, booking.id);
+  });
 }
