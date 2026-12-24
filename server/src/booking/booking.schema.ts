@@ -18,3 +18,7 @@ export const createBookingSchema = z.object({
 });
 
 export type BookingItem = z.infer<typeof createBookingSchema>["items"][number];
+
+export const payBookingSchema = z.object({
+  outcome: z.enum(["success", "failure"]),
+});

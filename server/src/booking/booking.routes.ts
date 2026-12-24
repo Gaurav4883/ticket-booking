@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { z } from "zod";
 import { createBooking, SoldOutError } from "./booking.repository.js";
-import { createBookingSchema } from "./booking.schema.js";
+import { createBookingSchema, payBookingSchema } from "./booking.schema.js";
+import { payBooking } from "./payment.repository.js";
 
 export const bookingRouter = Router();
 
@@ -22,4 +24,21 @@ bookingRouter.post("/bookings", async (req, res) => {
     // 409 Conflict: the request was valid, but the tickets are gone.
     res.status(409).json({ error: err.message });
   }
+});
+
+// The caller chooses the payment result, because there is no real provider.
+bookingRouter.post("/bookings/:id/pay", async (req, res) => {
+  const id = z.uuid().safeParse(req.params.id);
+  const body = payBookingSchema.safeParse(req.body);
+  if (!id.success || !body.success) {
+    res.status(400).json({ error: "Invalid payment request" });
+    return;
+  }
+
+  const booking = await payBooking(id.data, body.data.outcome === "success");
+  if (!booking) {
+    res.status(404).json({ error: "Booking not found" });
+    return;
+  }
+  res.json(booking);
 });
