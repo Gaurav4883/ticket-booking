@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --env-file=.env --test src/tests/booking.test.ts",
     "dev": "tsx watch --env-file=.env src/index.ts",
     "migrate": "tsx --env-file=.env src/db/migrate.ts",
     "seed": "tsx --env-file=.env src/db/seed.ts",
