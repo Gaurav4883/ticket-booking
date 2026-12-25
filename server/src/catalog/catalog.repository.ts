@@ -2,7 +2,7 @@ import { pool } from "../db/pool.js";
 
 // Free = nobody has it, or someone held it but did not pay in time.
 const IS_FREE = `(t.status = 'available'
-  OR (t.status = 'held' AND t.hold_expires_at < now()))`;
+  OR (t.status = 'held' AND t.hold_expires_at <= now()))`;
 
 export async function listTiers() {
   const { rows } = await pool.query(

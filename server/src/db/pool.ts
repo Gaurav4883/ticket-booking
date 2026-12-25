@@ -8,6 +8,9 @@ export const pool = new pg.Pool({
   connectionTimeoutMillis: 3_000,
   // If our code hangs inside a transaction, Postgres ends it and frees the locks.
   idle_in_transaction_session_timeout: 5_000,
+  // Stop any query that runs too long, or waits too long for a lock.
+  statement_timeout: 5_000,
+  lock_timeout: 3_000,
 });
 
 // A lost connection must not crash the server, whether it was idle or in use.

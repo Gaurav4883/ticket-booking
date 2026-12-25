@@ -88,7 +88,7 @@ export async function createBooking(
         `SELECT id FROM tickets
          WHERE tier_id = $1
            AND (status = 'available'
-             OR (status = 'held' AND hold_expires_at < now()))
+             OR (status = 'held' AND hold_expires_at <= now()))
          ORDER BY id
          LIMIT $2
          FOR UPDATE SKIP LOCKED`,
