@@ -1,8 +1,9 @@
 import pg from "pg";
+import { config } from "../config.js";
 
 // Opening a connection is slow, so requests share a small pool of them.
 export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: config.DATABASE_URL,
   max: 10,
   // If every connection is busy, fail after 3 seconds instead of waiting forever.
   connectionTimeoutMillis: 3_000,

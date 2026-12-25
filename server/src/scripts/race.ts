@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "../db/pool.js";
+import { config } from "../config.js";
 
 // 100 buyers each try to book 1 VIP ticket at the same moment. Only 50 exist.
 const BUYERS = 100;
@@ -19,7 +20,7 @@ let errors = 0;
 
 await Promise.all(
   Array.from({ length: BUYERS }, async (_, i) => {
-    const res = await fetch("http://localhost:4000/api/bookings", {
+    const res = await fetch(`http://localhost:${config.PORT}/api/bookings`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
