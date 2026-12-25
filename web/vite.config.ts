@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       // Send /api calls to the backend, so the browser sees one origin (no CORS).
-      proxy: { "/api": env.API_URL ?? "http://localhost:4000" },
+      proxy: { "/api": env.API_URL || "http://localhost:4000" },
     },
   };
 });
