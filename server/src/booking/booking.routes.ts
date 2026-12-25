@@ -5,24 +5,29 @@ import {
   findPendingBooking,
   SoldOutError,
 } from "./booking.repository.js";
-import { createBookingSchema, payBookingSchema } from "./booking.schema.js";
+import {
+  createBookingSchema,
+  payBookingSchema,
+  idempotencyKeySchema,
+} from "./booking.schema.js";
 import { payBooking } from "./payment.repository.js";
 
 export const bookingRouter = Router();
 
 bookingRouter.post("/bookings", async (req, res) => {
-  const idempotencyKey = req.get("Idempotency-Key");
+  const key = idempotencyKeySchema.safeParse(req.get("Idempotency-Key"));
   const body = createBookingSchema.safeParse(req.body);
 
-  if (!idempotencyKey || !body.success) {
+  if (!key.success || !body.success) {
     res.status(400).json({ error: "Invalid booking request" });
     return;
   }
 
   try {
     const { userId, items } = body.data;
-    const booking = await createBooking(userId, idempotencyKey, items);
-    res.status(201).json(booking);
+    const { booking, isNew } = await createBooking(userId, key.data, items);
+    // 201 = created now. 200 = a retry, so this is the original booking.
+    res.status(isNew ? 201 : 200).json(booking);
   } catch (err) {
     if (!(err instanceof SoldOutError)) throw err;
     // 409 Conflict: the request was valid, but the tickets are gone.

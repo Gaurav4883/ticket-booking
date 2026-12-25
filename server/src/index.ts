@@ -1,20 +1,15 @@
-import express from "express";
-import { catalogRouter } from "./catalog/catalog.routes.js";
-import { bookingRouter } from "./booking/booking.routes.js";
+import { createApp } from "./app.js";
+import { pool } from "./db/pool.js";
+import { config } from "./config.js";
 
-const app = express();
-const PORT = 4000;
-
-app.use(express.json()); // reads JSON bodies, needed for booking later
-
-//check that the server is alive or not
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
+const server = createApp().listen(config.PORT, (err) => {
+  if (err) throw err; // for example, the port is already in use
+  console.log(`API listening on http://localhost:${config.PORT}`);
 });
-
-app.use("/api", catalogRouter);
-app.use("/api", bookingRouter);
-
-app.listen(PORT, () => {
-  console.log(`API listening on http://localhost:${PORT}`);
-});
+// On Ctrl+C or a deployment: stop taking new requests, finish the current
+// ones, then close the database connections.
+function shutDown() {
+  server.close(() => void pool.end());
+}
+process.once("SIGINT", shutDown);
+process.once("SIGTERM", shutDown);

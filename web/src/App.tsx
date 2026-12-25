@@ -49,11 +49,14 @@ export default function App() {
   );
 
   // Other people are buying too, so refresh the list every 5 seconds.
+  // Stop during checkout, because the list is not on screen.
+  const isCheckingOut = booking !== undefined;
   useEffect(() => {
+    if (isCheckingOut) return;
     refresh();
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, isCheckingOut]);
 
   // If the user left before paying, take them back to their held tickets.
   useEffect(() => {
@@ -69,10 +72,19 @@ export default function App() {
     orderKey.current = crypto.randomUUID(); // a different order needs a new key
   }
 
+  // If tickets sell while the user is choosing, lower their quantity to match.
+  const quantityOf = (tier: Tier) =>
+    Math.min(quantities[tier.id] ?? 0, tier.available);
+  const tiers = catalog?.tiers ?? [];
+  const totalCents = tiers.reduce(
+    (sum, tier) => sum + tier.priceCents * quantityOf(tier),
+    0,
+  );
+
   async function book() {
-    const items = Object.entries(quantities)
-      .filter(([, quantity]) => quantity > 0)
-      .map(([tierId, quantity]) => ({ tierId, quantity }));
+    const items = tiers
+      .map((tier) => ({ tierId: tier.id, quantity: quantityOf(tier) }))
+      .filter((item) => item.quantity > 0);
 
     setBusy(true);
     setError("");
@@ -81,23 +93,13 @@ export default function App() {
       setQuantities({});
       orderKey.current = crypto.randomUUID();
     } catch (err) {
-      // The key stays the same, so clicking Book again is safe.
+      // The key stays the same, so clicking "Book" again is safe.
       setError((err as Error).message);
+      refresh();
     } finally {
       setBusy(false);
-      refresh();
     }
   }
-
-  function backToTickets() {
-    setBooking(undefined);
-    refresh();
-  }
-
-  const totalCents = (catalog?.tiers ?? []).reduce(
-    (sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0),
-    0,
-  );
 
   return (
     <main>
@@ -117,18 +119,18 @@ export default function App() {
         <Checkout
           booking={booking}
           onUpdate={setBooking}
-          onDone={backToTickets}
+          onDone={() => setBooking(undefined)}
         />
       ) : !catalog ? (
         <p>Loading tickets...</p>
       ) : (
         <>
-          {catalog.tiers.map((tier) => (
+          {tiers.map((tier) => (
             <TierCard
               key={tier.id}
               tier={tier}
               tickets={catalog.tickets.filter((t) => t.tierId === tier.id)}
-              quantity={quantities[tier.id] ?? 0}
+              quantity={quantityOf(tier)}
               onChange={(quantity) => changeQuantity(tier.id, quantity)}
             />
           ))}

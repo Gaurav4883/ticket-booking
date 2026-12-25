@@ -70,7 +70,8 @@ export async function createBooking(
         "SELECT id FROM bookings WHERE user_id = $1 AND idempotency_key = $2",
         [userId, idempotencyKey],
       );
-      return findBooking(client, existing.rows[0].id);
+      const original = await findBooking(client, existing.rows[0].id);
+      return { booking: original, isNew: false };
     }
 
     // Hold the tickets, one tier at a time.
@@ -88,7 +89,7 @@ export async function createBooking(
         `SELECT id FROM tickets
          WHERE tier_id = $1
            AND (status = 'available'
-             OR (status = 'held' AND hold_expires_at < now()))
+             OR (status = 'held' AND hold_expires_at <= now()))
          ORDER BY id
          LIMIT $2
          FOR UPDATE SKIP LOCKED`,
@@ -108,6 +109,6 @@ export async function createBooking(
       );
     }
 
-    return findBooking(client, booking.id);
+    return { booking: await findBooking(client, booking.id), isNew: true };
   });
 }

@@ -17,6 +17,9 @@ export const createBookingSchema = z.object({
     ),
 });
 
+// Sent as a header. The limit keeps it small enough for the database index.
+export const idempotencyKeySchema = z.string().trim().min(1).max(200);
+
 export type BookingItem = z.infer<typeof createBookingSchema>["items"][number];
 
 export const payBookingSchema = z.object({
