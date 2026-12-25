@@ -1,11 +1,16 @@
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
+import { pool } from "../db/pool.js";
+
 import { withTransaction } from "../db/transaction.js";
 
 import type { BookingItem } from "./booking.schema.js";
 
 export class SoldOutError extends Error {}
 
-export async function findBooking(client: PoolClient, bookingId: string) {
+export async function findBooking(
+  client: Pool | PoolClient,
+  bookingId: string,
+) {
   const { rows } = await client.query(
     `SELECT b.id, b.status, b.total_cents AS "totalCents", b.expires_at AS "expiresAt",
             ARRAY(SELECT label FROM tickets WHERE booking_id = b.id ORDER BY id) AS tickets
@@ -14,6 +19,18 @@ export async function findBooking(client: PoolClient, bookingId: string) {
     [bookingId],
   );
   return rows[0];
+}
+
+// Lets a user who closed the page come back and finish paying.
+export async function findPendingBooking(userId: string) {
+  const { rows } = await pool.query(
+    `SELECT id FROM bookings
+     WHERE user_id = $1 AND status = 'pending' AND expires_at > now()
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [userId],
+  );
+  return rows[0] ? findBooking(pool, rows[0].id) : null;
 }
 
 export async function createBooking(

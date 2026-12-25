@@ -3,6 +3,7 @@ import {
   createBooking,
   formatPrice,
   getCatalog,
+  getPendingBooking,
   type Booking,
   type Ticket,
   type Tier,
@@ -10,8 +11,16 @@ import {
 import { TierCard } from "./TierCard";
 import { Checkout } from "./Checkout";
 
-// Mocked user: each browser tab acts as a different person.
-const USER_ID = `user-${crypto.randomUUID()}`;
+// Mocked user, saved in the browser so we recognise them when they come back.
+function getUserId() {
+  const saved = localStorage.getItem("userId");
+  if (saved) return saved;
+  const created = `user-${crypto.randomUUID()}`;
+  localStorage.setItem("userId", created);
+  return created;
+}
+
+const USER_ID = getUserId();
 
 export default function App() {
   const [catalog, setCatalog] = useState<{
@@ -45,6 +54,15 @@ export default function App() {
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  // If the user left before paying, take them back to their held tickets.
+  useEffect(() => {
+    getPendingBooking(USER_ID)
+      .then(({ booking }) =>
+        setBooking((current) => current ?? booking ?? undefined),
+      )
+      .catch(() => {}); // not critical: they can still see and book tickets
+  }, []);
 
   function changeQuantity(tierId: string, quantity: number) {
     setQuantities({ ...quantities, [tierId]: quantity });
