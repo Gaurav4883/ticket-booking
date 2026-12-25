@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
-import { createBooking, SoldOutError } from "./booking.repository.js";
+import {
+  createBooking,
+  findPendingBooking,
+  SoldOutError,
+} from "./booking.repository.js";
 import { createBookingSchema, payBookingSchema } from "./booking.schema.js";
 import { payBooking } from "./payment.repository.js";
 
@@ -24,6 +28,15 @@ bookingRouter.post("/bookings", async (req, res) => {
     // 409 Conflict: the request was valid, but the tickets are gone.
     res.status(409).json({ error: err.message });
   }
+});
+
+bookingRouter.get("/bookings/pending", async (req, res) => {
+  const userId = z.string().min(1).max(100).safeParse(req.query.userId);
+  if (!userId.success) {
+    res.status(400).json({ error: "userId is required" });
+    return;
+  }
+  res.json({ booking: await findPendingBooking(userId.data) });
 });
 
 // The caller chooses the payment result, because there is no real provider.

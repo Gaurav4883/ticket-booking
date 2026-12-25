@@ -52,6 +52,12 @@ export function createBooking(
   });
 }
 
+export function getPendingBooking(userId: string) {
+  return request<{ booking: Booking | null }>(
+    `/bookings/pending?userId=${encodeURIComponent(userId)}`,
+  );
+}
+
 export function payBooking(bookingId: string, outcome: "success" | "failure") {
   return request<Booking>(`/bookings/${bookingId}/pay`, {
     method: "POST",

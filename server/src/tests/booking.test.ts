@@ -58,3 +58,19 @@ test("an expired booking cannot be paid", async () => {
   assert.equal(paid.status, "expired");
   assert.deepEqual(paid.tickets, []);
 });
+
+test("a user can find an unpaid booking again, until it is paid", async () => {
+  const userId = `user-${randomUUID()}`;
+  const findPending = async (): Promise<any> => {
+    const res = await fetch(
+      `http://localhost:4000/api/bookings/pending?userId=${userId}`,
+    );
+    return (await res.json()).booking;
+  };
+
+  const booking = await post("/bookings", { ...order, userId });
+  assert.deepEqual(await findPending(), booking);
+
+  await post(`/bookings/${booking.id}/pay`, { outcome: "success" });
+  assert.equal(await findPending(), null);
+});
