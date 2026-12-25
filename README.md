@@ -29,6 +29,8 @@ pnpm dev
 
 Open http://localhost:5173. To act as a second buyer, use a private window.
 
+If port 4000 is taken, change `PORT` in `server/.env` and set `API_URL` to match in `web/.env` (see `web/.env.example`).
+
 ### Tests
 
 Inside `server`, with the database running:
