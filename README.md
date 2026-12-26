@@ -158,9 +158,14 @@ The transaction is short, uses indexes, doesn't queue for popular tickets and ne
 
 ## What I would add next
 
+## What I would add next
+
 - Real payments, with an automatic refund if the hold expired during payment
 - Login, so the API no longer trusts the `userId` it receives
 - A concert table and seat selection
 - Reject a reused idempotency key when the order is different
 - Structured logs, metrics and tracing
 - Tests in CI on every pull request
+- A service layer and separate `payments` module once booking coordinates external providers, queues, or webhooks
+- Move `tests/` and `scripts/` out of `server/src/` (or exclude them from `tsconfig.json`) so they are not compiled into `dist/`
+- Feature folders on the frontend (for example, `features/catalog/` and `features/checkout/`) once the UI grows beyond a few files
